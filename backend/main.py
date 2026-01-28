@@ -1,14 +1,17 @@
 from fastapi import FastAPI, Depends
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 import models
-from database import engine, SessionLocal
+from database import engine, SessionLocal, Base
 
-models.Base.metadata.create_all(bind=engine)
+# Crear tablas
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Inventory System API")
 
+# Configuración CORS para permitir llamadas desde tu frontend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -16,6 +19,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Dependencia para la sesión de DB
 def get_db():
     db = SessionLocal()
     try:
@@ -23,16 +27,23 @@ def get_db():
     finally:
         db.close()
 
+# Modelo Pydantic para crear productos
+class ProductCreate(BaseModel):
+    name: str
+    quantity: int
+    price: float
+
+# Endpoints
 @app.get("/products")
 def get_products(db: Session = Depends(get_db)):
     return db.query(models.Product).all()
 
 @app.post("/products")
-def create_product(product: dict, db: Session = Depends(get_db)):
+def create_product(product: ProductCreate, db: Session = Depends(get_db)):
     new_product = models.Product(
-        name=product["name"],
-        quantity=product["quantity"],
-        price=product["price"]
+        name=product.name,
+        quantity=product.quantity,
+        price=product.price
     )
     db.add(new_product)
     db.commit()
